@@ -11,6 +11,7 @@ returned and what they cost logged as it goes.
 | Example | What it does |
 |---|---|
 | [`google_search/`](google_search/) | Google results past reCAPTCHA, paginated, parsed into JSON: organic results, AI Overview, People also ask, forums, videos, knowledge panel. Every call and its cost logged, then checked against Apify's run records. |
+| [`web_search/`](web_search/) | Bing, DuckDuckGo and Google in one script, answered in the shape of Google's Custom Search JSON API (`items[].title / link / snippet`). Rank checks for a domain, junk and bot-puzzle pages caught, costs read back from Apify. |
 
 Write-up: [How to Scrape Google Search in 2026: AI Overviews, Pagination and the Real Cost per Page](https://nextgensda.com/writing/how-to-scrape-google-search/).
 

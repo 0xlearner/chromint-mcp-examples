@@ -1,0 +1,40 @@
+{
+  "_note": "Trimmed from a real run (26 Dec 2026): 3 of 12 results.",
+  "engine": "bing",
+  "query": "postgres vacuum full lock",
+  "fetchedAt": "2026-12-26T07:05:39+00:00",
+  "country": "US",
+  "seconds": 6.3,
+  "items": [
+    {
+      "rank": 1,
+      "title": "PostgreSQL: Documentation: 19: VACUUM",
+      "link": "https://www.postgresql.org/docs/current/sql-vacuum.html",
+      "displayLink": "www.postgresql.org",
+      "snippet": "FULL This option, which is deprecated, makes VACUUM behave like REPACK without a USING INDEX clause. This …",
+      "formattedUrl": "https://www.postgresql.org › docs › current › sql-vacuum.htm",
+      "date": "Nov 19, 2026",
+      "page": 1
+    },
+    {
+      "rank": 2,
+      "title": "PostgreSQL: Documentation: 19: 24.1. Routine Vacuuming",
+      "link": "https://www.postgresql.org/docs/current/routine-vacuuming.html",
+      "displayLink": "www.postgresql.org",
+      "snippet": "VACUUM FULL requires an ACCESS EXCLUSIVE lock on the table it is working on, and therefore cannot be done in …",
+      "formattedUrl": "https://www.postgresql.org › docs › current › routine-vacuuming.html",
+      "date": "Nov 19, 2026",
+      "page": 1
+    },
+    {
+      "rank": 3,
+      "title": "Postgres VACUUM FULL without a lock – Code Snippet",
+      "link": "https://jessehanley.com/snippets/autovacuum-full-no-lock",
+      "displayLink": "jessehanley.com",
+      "snippet": "How to simulate a VACUUM FULL on your Postgres database without locking it down.",
+      "formattedUrl": "https://jessehanley.com › snippets › autovacuum-full-no-lock",
+      "date": null,
+      "page": 1
+    }
+  ]
+}

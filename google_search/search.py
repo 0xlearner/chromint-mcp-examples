@@ -117,11 +117,13 @@ class Server:
     def __init__(self, client: Client, ledger: Ledger) -> None:
         self.client = client
         self.ledger = ledger
+        self.started = 0  # calls can run side by side, so count them as they start
 
     async def call(
         self, tool: str, arguments: dict[str, Any], note: str | None = None
     ) -> dict[str, Any] | None:
-        seq = len(self.ledger.calls) + 1
+        self.started += 1
+        seq = self.started
         call = Call(
             seq, tool, _shown(arguments), datetime.now(UTC).isoformat(timespec="seconds"), note=note
         )
