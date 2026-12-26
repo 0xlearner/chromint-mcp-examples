@@ -19,7 +19,7 @@ Results have the names you already parse (`title`, `link`, `displayLink`,
 | Way in | plain `fetch`, a minted session when that gets junk | plain `fetch`, one at a time | a minted session, always |
 | What a failure looks like | HTTP 200 with ten results for another query | HTTP 202 with a picture puzzle | HTTP 200 with a JavaScript check |
 | Real URLs in the page | yes | yes | no (breadcrumb only) |
-| Pages | several, but they repeat results | one, ten results | several |
+| Pages | several, but they repeat results | several, 10 then 15 results | several |
 
 - **Bing's junk results.** `web scraping api` can come back as "WhatsApp Web"
   and "Google". It depends on the query, the exit and the hour. On twelve long
@@ -29,9 +29,11 @@ Results have the names you already parse (`title`, `link`, `displayLink`,
   junk pages on a session that works for others. DuckDuckGo answered all five.
 - **Bing's page 2** has to be the page's own Next link. `first=11` alone
   repeated page 1.
-- **DuckDuckGo's page 2** was refused by every route tried. `site:` queries
-  got the puzzle about every other time, so they take a few tries. Bursts and a
-  macOS identity did worse than one Windows request at a time.
+- **DuckDuckGo's later pages** hold 15 results each: `s=10`, then `s=25`, `s=40`.
+  DuckDuckGo wants the image its results pages load and a token from page 1, or
+  it sends the puzzle or page 1 again. The server does both inside the one
+  `fetch`. On the live server 21 of 24 searches (pages 1 to 4, `site:` ones too)
+  worked first time, the rest from another exit (residential for long queries).
 - **The server recognizes both failures.** The puzzle is `block.status`
   `challenged`, Bing's junk is `suspected`, and neither is charged. It compares
   words, so it doesn't judge one-word queries, `site:` searches or languages
@@ -53,6 +55,6 @@ query, `ranks.csv` with `--rank`, `calls.jsonl` and `costs.json`.
 | 8 queries on Bing (up to 3 pages) and DuckDuckGo | 183 | 41 | 1 | $0.147 |
 | 2 queries on Google and Bing (3 pages) and DuckDuckGo, `--rank` | 94 | 17 | 2 | $0.205 |
 
-List prices of the Free and Bronze plans. Both runs are from
-before the server stopped charging for junk pages and puzzles, so they include
-some.
+List prices of the Free and Bronze plans. Both runs used one
+page of DuckDuckGo and are from before the server stopped charging for junk
+pages and puzzles, so they include some.

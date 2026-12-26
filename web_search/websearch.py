@@ -113,27 +113,33 @@ class Bing:
 
 
 class DuckDuckGo:
-    """No session: a new exit per request, one request at a time. Ten results
-    per query (`engines.duckduckgo_url` says why)."""
+    """No session: a new exit per request, one request at a time."""
 
     def __init__(self, server: google.Server, country: str, language: str) -> None:
         self.server, self.country, self.language = server, country, language
         self.turn = asyncio.Lock()
 
     async def search(self, query: str, pages: int) -> list[dict[str, Any]]:
-        url = engines.duckduckgo_url(query, self.country, self.language)
+        found: list[dict[str, Any]] = []
+        for number in range(1, pages + 1):
+            items = await self.page(query, number)
+            if not items:
+                break
+            found += [{**i, "page": number} for i in items]
+        return found
+
+    async def page(self, query: str, number: int) -> list[dict[str, Any]]:
+        url = engines.duckduckgo_url(query, self.country, self.language, number)
         for attempt in range(1, RETRIES + 1):
-            proxy = "datacenter" if attempt <= 2 else "residential"
+            proxy = "datacenter" if attempt == 1 else "residential"
             async with self.turn:
                 body = await whole_page(
                     self.server,
                     {"url": url, "proxy": proxy, "country": self.country},
-                    f"duckduckgo try {attempt}",
+                    f"duckduckgo page {number} try {attempt}",
                 )
-                await asyncio.sleep(1)
-            if not body:
-                continue
-            return [{**i, "page": 1} for i in engines.parse_duckduckgo(body)["items"]]
+            if body:
+                return engines.parse_duckduckgo(body)["items"]
         return []
 
 
@@ -326,7 +332,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("queries", nargs="*")
     parser.add_argument("--engines", default="bing,duckduckgo", help="google,bing,duckduckgo")
-    parser.add_argument("--pages", type=int, default=1, help="DuckDuckGo always gives one")
+    parser.add_argument("--pages", type=int, default=1, help="results pages per query")
     parser.add_argument("--country", default="US", help="exit country and the engine's market")
     parser.add_argument("--language", default="en")
     parser.add_argument("--rank", metavar="DOMAIN", help="where this domain ranks, as a CSV")

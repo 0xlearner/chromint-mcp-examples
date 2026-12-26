@@ -101,11 +101,14 @@ def parse_bing(html_text: str) -> dict[str, Any]:
 # --- DuckDuckGo -------------------------------------------------------------
 
 
-def duckduckgo_url(query: str, country: str, language: str) -> str:
-    """The first ten results, which is all there is: the page's Next form gets
-    the puzzle, and `s=10` without the form's token gets page 1 again."""
+def duckduckgo_url(query: str, country: str, language: str, page: int = 1) -> str:
+    """Ten results on page 1, 15 on each later one (`s=10`, 25, 40, ...). The
+    server adds the token DuckDuckGo wants with a later page."""
     region = {"GB": "uk"}.get(country, country.lower())
-    return f"{DUCKDUCKGO}?{urlencode({'q': query, 'kl': f'{region}-{language}'})}"
+    params = {"q": query, "kl": f"{region}-{language}"}
+    if page > 1:
+        params["s"] = str(10 + 15 * (page - 2))
+    return f"{DUCKDUCKGO}?{urlencode(params)}"
 
 
 def duckduckgo_link(href: str) -> str:
@@ -130,6 +133,3 @@ def parse_duckduckgo(html_text: str) -> dict[str, Any]:
             )
         )
     return {"items": items, "next": None}
-
-
-# --- is it an answer? -------------------------------------------------------
