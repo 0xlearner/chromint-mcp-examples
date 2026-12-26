@@ -43,72 +43,54 @@ RETRIES = 4
 
 
 class Bing:
-    """Bing sends clients it doubts results for some other query, so: two plain
-    fetches from new exits, then a minted session (which the server checks
-    against queries Bing gets wrong), shared by every later request.
-    Some queries get other results on every session, so two junk pages end the
-    query; only a session that never answered anything is replaced."""
+    """One minted session for every search: without one, Bing sends its thin
+    page for bots, often with results for some other query. The server checks
+    a session before handing it over; one that lapses is replaced."""
 
-    PLAIN, ON_SESSION = 2, 2
+    TRIES = 2
 
-    def __init__(self, server: google.Server, country: str, language: str, mints: int) -> None:
-        self.server, self.country, self.language = server, country, language
+    def __init__(self, server: google.Server, country: str, mints: int) -> None:
+        self.server = server
         self.exit = google.Exit("residential", country)
         self.minter = google.Searcher(server, self.exit, mints)
         self.minting = asyncio.Lock()
-        self.answered: set[str] = set()  # sessions that gave real results
 
-    async def session(self, query: str, bad: str | None = None) -> str | None:
+    async def session(self, bad: str | None = None) -> str | None:
         """The shared session; a new one when there's none or it's `bad`."""
         async with self.minting:  # queries running side by side share one mint
             if self.exit.session == bad:
                 self.exit.session = None
-                results = engines.bing_url(query, self.country, self.language)
                 await self.minter.mint(
                     {
-                        "url": results,
-                        "vendor": "bing",  # the server then checks the session's answers
+                        "url": engines.BING_HOME,
+                        "vendor": "bing",
                         "proxy": "residential",
-                        "country": self.country,
+                        "country": self.exit.country,
                     }
                 )
         return self.exit.session
 
-    async def page(self, query: str, url: str) -> dict[str, Any] | None:
-        if self.exit.session is None:
-            for attempt in range(1, self.PLAIN + 1):
-                proxy = "datacenter" if attempt < self.PLAIN else "residential"
-                exit = {"proxy": proxy, "country": self.country}
-                if parsed := await self.ask(url, exit, f"bing plain {attempt}"):
-                    return parsed
+    async def page(self, query: str, number: int) -> list[dict[str, Any]]:
         bad = None
-        while session := await self.session(query, bad):
-            for attempt in range(1, self.ON_SESSION + 1):
-                if parsed := await self.ask(url, {"session": session}, f"bing session {attempt}"):
-                    self.answered.add(session)
-                    return parsed
-            if session in self.answered:
-                break
+        while session := await self.session(bad):
+            for attempt in range(1, self.TRIES + 1):
+                body = await whole_page(
+                    self.server,
+                    {"url": engines.bing_url(query, number), "session": session},
+                    f"bing page {number} try {attempt}",
+                )
+                if body:
+                    return engines.parse_bing(body)["items"]
             bad = session
-        return None
-
-    async def ask(self, url: str, exit: dict[str, Any], note: str) -> dict[str, Any] | None:
-        body = await whole_page(self.server, {"url": url, **exit}, note)
-        if not body:
-            return None
-        parsed = engines.parse_bing(body)
-        return parsed if parsed["items"] else None
+        return []
 
     async def search(self, query: str, pages: int) -> list[dict[str, Any]]:
-        url, found = engines.bing_url(query, self.country, self.language), []
+        found: list[dict[str, Any]] = []
         for number in range(1, pages + 1):
-            parsed = await self.page(query, url)
-            if parsed is None:
+            items = await self.page(query, number)
+            if not items:
                 break
-            found += [{**i, "page": number} for i in parsed["items"]]
-            url = parsed["next"]
-            if not url:
-                break
+            found += [{**i, "page": number} for i in items]
         return found
 
 
@@ -239,7 +221,7 @@ async def run(args: argparse.Namespace, token: str, out_dir: Path) -> int:
         server = google.Server(client, ledger)
         built = {
             "google": lambda: Google(server, args.country, args.language, args.max_mints),
-            "bing": lambda: Bing(server, args.country, args.language, args.max_mints),
+            "bing": lambda: Bing(server, args.country, args.max_mints),
             "duckduckgo": lambda: DuckDuckGo(server, args.country, args.language),
         }
         clients = {name: built[name]() for name in args.engines}

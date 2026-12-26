@@ -25,6 +25,7 @@ _SPACE = re.compile(r"\s+")
 _DATED = re.compile(
     r"^(?P<date>[A-Z][a-z]{2} \d{1,2}, \d{4}|\d+ (?:minute|hour|day|week|month|year)s? ago) · "
 )
+BING_HOME = "https://www.bing.com/"
 BING = "https://www.bing.com/search"
 DUCKDUCKGO = "https://html.duckduckgo.com/html/"
 
@@ -51,9 +52,12 @@ def item(title: str, link: str, snippet: str | None, shown: str | None) -> dict[
 # --- Bing -------------------------------------------------------------------
 
 
-def bing_url(query: str, country: str, language: str) -> str:
-    """Page 1. Later pages are the Next link of the page before (`next`)."""
-    params = {"q": query, "cc": country, "setlang": f"{language}-{country}"}
+def bing_url(query: str, page: int = 1) -> str:
+    """No `cc` or `setlang`: with either one Bing takes you for a bot, whatever
+    the session. The market is the country of the session's exit."""
+    params = {"q": query}
+    if page > 1:
+        params["first"] = str(10 * (page - 1) + 1)
     return f"{BING}?{urlencode(params)}"
 
 
@@ -92,10 +96,7 @@ def parse_bing(html_text: str) -> dict[str, Any]:
             text(cite[0]) if cite else None,
         )
         items.append({**found, "date": date})
-    # Follow Bing's own link: `first=11` alone often repeats page 1.
-    more = doc.xpath(f"//a[{has_class('sb_pagN')}][@href]")
-    following = urljoin(BING, more[0].get("href")) if more else None
-    return {"items": items, "next": following}
+    return {"items": items}
 
 
 # --- DuckDuckGo -------------------------------------------------------------
@@ -132,4 +133,4 @@ def parse_duckduckgo(html_text: str) -> dict[str, Any]:
                 text(shown[0]) if shown else None,
             )
         )
-    return {"items": items, "next": None}
+    return {"items": items}

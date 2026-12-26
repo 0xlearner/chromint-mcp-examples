@@ -16,19 +16,22 @@ Results have the names you already parse (`title`, `link`, `displayLink`,
 
 | | Bing | DuckDuckGo | Google |
 |---|---|---|---|
-| Way in | plain `fetch`, a minted session when that gets junk | plain `fetch`, one at a time | a minted session, always |
+| Way in | a minted session, always | plain `fetch`, one at a time | a minted session, always |
 | What a failure looks like | HTTP 200 with ten results for another query | HTTP 202 with a picture puzzle | HTTP 200 with a JavaScript check |
 | Real URLs in the page | yes | yes | no (breadcrumb only) |
-| Pages | several, but they repeat results | several, 10 then 15 results | several |
+| Pages | several | several, 10 then 15 results | several |
 
-- **Bing's junk results.** `web scraping api` can come back as "WhatsApp Web"
-  and "Google". It depends on the query, the exit and the hour. On twelve long
-  queries, 22 of 48 plain fetches were real answers and 20 of 36 on three
-  minted sessions; five of the twelve never got one, on any exit or session.
-  The client tries two exits, then a session, and gives a query up after two
-  junk pages on a session that works for others. DuckDuckGo answered all five.
-- **Bing's page 2** has to be the page's own Next link. `first=11` alone
-  repeated page 1.
+- **Bing's junk results.** Without a session, Bing sends a thin page for bots,
+  and `web scraping api` can come back as "WhatsApp Web" and "Google". On a
+  minted session, twelve long queries got real answers 48 times out of 48 (four
+  US sessions), against 21 of 24 with plain fetches in the same hour. Plain
+  fetches vary a lot: an earlier batch, with `cc` and `setlang`, got 7 of 131.
+- **Never add `cc` or `setlang` to a Bing search.** Either one gets the bot page,
+  whatever the session. The country of the session's exit sets the market. (The
+  server drops both on a session.)
+- **Outside the US, sessions fail more often.** Most exits there have to pass a
+  "Verify you are human" box first. 6 of 10 mints in Germany, France, Britain
+  and Spain worked. Page 2 repeats page 1 on German sessions.
 - **DuckDuckGo's later pages** hold 15 results each: `s=10`, then `s=25`, `s=40`.
   DuckDuckGo wants the image its results pages load and a token from page 1, or
   it sends the puzzle or page 1 again. The server does both inside the one
