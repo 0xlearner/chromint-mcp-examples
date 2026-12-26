@@ -30,7 +30,7 @@ Results have the names you already parse (`title`, `link`, `displayLink`,
   whatever the session. The country of the session's exit sets the market. (The
   server drops both on a session.)
 - **Outside the US, sessions fail more often.** Most exits there have to pass a
-  "Verify you are human" box first. 6 of 10 mints in Germany, France, Britain
+  "Verify you are human" box first. 14 of 19 mints in Germany, France, Britain
   and Spain worked. Page 2 repeats page 1 on German sessions.
 - **DuckDuckGo's later pages** hold 15 results each: `s=10`, then `s=25`, `s=40`.
   DuckDuckGo wants the image its results pages load and a token from page 1, or
@@ -55,9 +55,9 @@ query, `ranks.csv` with `--rank`, `calls.jsonl` and `costs.json`.
 
 | Run | Results | `fetch` | `mint` | Total with platform usage |
 |---|---|---|---|---|
-| 8 queries on Bing (up to 3 pages) and DuckDuckGo | 183 | 41 | 1 | $0.147 |
-| 2 queries on Google and Bing (3 pages) and DuckDuckGo, `--rank` | 94 | 17 | 2 | $0.205 |
+| 8 queries on Bing and DuckDuckGo, 3 pages each | 543 | 48 | 1 | $0.163 |
+| 2 queries on Google, Bing and DuckDuckGo, 3 pages each, `--rank` | 182 | 18 | 2 | $0.314 |
 
-List prices of the Free and Bronze plans. Both runs used one
-page of DuckDuckGo and are from before the server stopped charging for junk
-pages and puzzles, so they include some.
+List prices of the Free and Bronze plans, each run alone on its own server
+instance. The second includes $0.06 of Apify usage for a Google session that
+failed: a failed session has no event charge, but its usage is billed.
