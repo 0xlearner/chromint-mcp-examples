@@ -5,11 +5,11 @@ needs few changes.
 
     python web_search/websearch.py "postgres vacuum full lock"
     python web_search/websearch.py "best web scraping api" --engines google,bing --pages 3
-    python web_search/websearch.py "web scraping api" "serp api" --rank scrapfly.io --pages 3
+    python web_search/websearch.py "web scraping api" "serp api" --rank scrapingbee.com --pages 3
 
 Each engine needs something different (see README.md), and an HTTP 200 is not
-taken as an answer: every page is checked for a bot puzzle and for results
-that have nothing to do with the query. Output goes to
+taken as an answer: the server's `block.status` says when a page is a bot
+puzzle or has results for some other query. Output goes to
 web_search/runs/<timestamp>/ (git-ignored), with every tool call and its cost.
 """
 
@@ -43,26 +43,35 @@ RETRIES = 4
 
 
 class Bing:
-    """Whether Bing answers or sends results for some other query depends on
-    the exit, so: a few plain fetches, each from a new one, then a session
-    minted on Bing's home page, shared by every later request. A session can
-    be a bad one too; after two junk pages it's replaced."""
+    """Bing sends clients it doubts results for some other query, so: two plain
+    fetches from new exits, then a minted session (which the server checks
+    against queries Bing gets wrong), shared by every later request.
+    Some queries get other results on every session, so two junk pages end the
+    query; only a session that never answered anything is replaced."""
 
-    PLAIN, ON_SESSION = 3, 2
+    PLAIN, ON_SESSION = 2, 2
 
     def __init__(self, server: google.Server, country: str, language: str, mints: int) -> None:
         self.server, self.country, self.language = server, country, language
         self.exit = google.Exit("residential", country)
         self.minter = google.Searcher(server, self.exit, mints)
         self.minting = asyncio.Lock()
+        self.answered: set[str] = set()  # sessions that gave real results
 
-    async def session(self, bad: str | None = None) -> str | None:
+    async def session(self, query: str, bad: str | None = None) -> str | None:
         """The shared session; a new one when there's none or it's `bad`."""
         async with self.minting:  # queries running side by side share one mint
             if self.exit.session == bad:
                 self.exit.session = None
-                home = {"url": "https://www.bing.com/", "proxy": "residential"}
-                await self.minter.mint({**home, "country": self.country})
+                results = engines.bing_url(query, self.country, self.language)
+                await self.minter.mint(
+                    {
+                        "url": results,
+                        "vendor": "bing",  # the server then checks the session's answers
+                        "proxy": "residential",
+                        "country": self.country,
+                    }
+                )
         return self.exit.session
 
     async def page(self, query: str, url: str) -> dict[str, Any] | None:
@@ -70,30 +79,25 @@ class Bing:
             for attempt in range(1, self.PLAIN + 1):
                 proxy = "datacenter" if attempt < self.PLAIN else "residential"
                 exit = {"proxy": proxy, "country": self.country}
-                if parsed := await self.ask(query, url, exit, f"bing plain {attempt}"):
+                if parsed := await self.ask(url, exit, f"bing plain {attempt}"):
                     return parsed
         bad = None
-        while session := await self.session(bad):
+        while session := await self.session(query, bad):
             for attempt in range(1, self.ON_SESSION + 1):
-                if parsed := await self.ask(
-                    query, url, {"session": session}, f"bing session {attempt}"
-                ):
+                if parsed := await self.ask(url, {"session": session}, f"bing session {attempt}"):
+                    self.answered.add(session)
                     return parsed
+            if session in self.answered:
+                break
             bad = session
         return None
 
-    async def ask(
-        self, query: str, url: str, exit: dict[str, Any], note: str
-    ) -> dict[str, Any] | None:
+    async def ask(self, url: str, exit: dict[str, Any], note: str) -> dict[str, Any] | None:
         body = await whole_page(self.server, {"url": url, **exit}, note)
         if not body:
             return None
         parsed = engines.parse_bing(body)
-        if parsed["items"] and not engines.off_topic(query, parsed["items"]):
-            return parsed
-        titles = [result["title"][:40] for result in parsed["items"][:2]]
-        logger.warning("bing: not an answer to {!r}: {}", query, titles)
-        return None
+        return parsed if parsed["items"] else None
 
     async def search(self, query: str, pages: int) -> list[dict[str, Any]]:
         url, found = engines.bing_url(query, self.country, self.language), []
@@ -128,9 +132,6 @@ class DuckDuckGo:
                 )
                 await asyncio.sleep(1)
             if not body:
-                continue
-            if engines.challenged(body):
-                logger.warning("duckduckgo: the duck puzzle instead of results ({!r})", query)
                 continue
             return [{**i, "page": 1} for i in engines.parse_duckduckgo(body)["items"]]
         return []
@@ -175,10 +176,16 @@ class Google:
 
 
 async def whole_page(server: google.Server, request: dict[str, Any], note: str) -> str | None:
-    """The page's HTML with every (free) cursor chunk, or None."""
+    """The page's HTML with every (free) cursor chunk, or None when it isn't
+    an answer: DuckDuckGo's puzzle and Bing's results for another query are
+    HTTP 2xx, but the server's `block.status` isn't "clean" (nor charged)."""
     arguments = {**request, "format": "html", "max_chars": google.CHUNK}
     result = await server.call("fetch", arguments, note=note)
     if not result or not result.get("ok"):
+        return None
+    block = result.get("block") or {}
+    if block.get("status") != "clean":
+        logger.warning("{}: {}", note, block.get("reason") or block.get("status"))
         return None
     parts = [result["content"]]
     while result.get("next_cursor"):

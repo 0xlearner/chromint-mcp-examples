@@ -248,7 +248,7 @@ class Searcher:
                 return False
             self.exit.mints += 1
             logger.info(
-                "Google wants a real browser: minting a session (mint {} of at most {})",
+                "minting a session in a real browser (mint {} of at most {})",
                 self.exit.mints,
                 self.max_mints,
             )

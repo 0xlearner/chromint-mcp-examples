@@ -6,12 +6,9 @@ Both engines put the real URL of every result in the page (Google doesn't):
 - Bing links go through `/ck/a?...&u=a1<base64url of the URL>`.
 - DuckDuckGo's go through `/l/?uddg=<percent-encoded URL>`.
 
-Both can also answer 200 or 202 with a page that isn't an answer:
-
-- DuckDuckGo sends HTTP 202 and a "select all squares containing a duck"
-  page (`challenged()`).
-- Bing sends ten well-formed results for some other query, usually the first
-  word of yours (`off_topic()`).
+Both can also answer 200 or 202 with a page that isn't an answer (a duck
+puzzle, results for some other query). The server says so in `block`, so
+these parsers only see real results pages.
 """
 
 from __future__ import annotations
@@ -25,7 +22,6 @@ from urllib.parse import parse_qs, urlencode, urljoin, urlsplit
 from lxml import html
 
 _SPACE = re.compile(r"\s+")
-_WORD = re.compile(r"\w+")
 _DATED = re.compile(
     r"^(?P<date>[A-Z][a-z]{2} \d{1,2}, \d{4}|\d+ (?:minute|hour|day|week|month|year)s? ago) · "
 )
@@ -137,23 +133,3 @@ def parse_duckduckgo(html_text: str) -> dict[str, Any]:
 
 
 # --- is it an answer? -------------------------------------------------------
-
-
-def challenged(html_text: str) -> bool:
-    """DuckDuckGo's bot check: HTTP 202 and a picture puzzle."""
-    return "anomaly-modal" in html_text or "bots use DuckDuckGo too" in html_text
-
-
-def off_topic(query: str, items: list[dict[str, Any]]) -> bool:
-    """True when most results miss most of the query's words. A real first
-    page rarely does; Bing's stand-in results ("Best Buy" for `best web
-    scraping api`) always did. Works on words, so for queries of two words or
-    more, in languages that put spaces between them."""
-    words = {w for w in _WORD.findall(re.sub(r"\S+:\S+", " ", query.lower())) if len(w) > 2}
-    if len(words) < 2 or not items:
-        return False
-    hits = 0
-    for result in items:
-        seen = f"{result['title']} {result['snippet'] or ''} {result['link']}".lower()
-        hits += sum(w in seen for w in words) * 2 > len(words)
-    return hits * 2 < len(items)
